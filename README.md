@@ -91,10 +91,12 @@ Runner mặc định thực thi tuần tự toàn bộ cell bằng IPython trong
 python scripts/run_notebook.py --output-dir ./validation-output --save-executed ./validation-output/review.executed.ipynb
 ```
 
-Nếu môi trường cho phép khởi chạy Jupyter kernel riêng, dùng `python scripts/run_notebook.py --engine kernel`. Trong môi trường kiểm tra của phiên này, socket ZeroMQ cho kernel riêng bị hệ thống từ chối cả TCP lẫn IPC; vì vậy kết quả thực tế là thực thi 22 cell bằng IPython, chưa phải chạy trên Kaggle hay kernel Jupyter tách riêng.
+Nếu môi trường cho phép khởi chạy Jupyter kernel riêng, dùng `python scripts/run_notebook.py --engine kernel`. Trong môi trường kiểm tra của trợ lý, socket ZeroMQ cho kernel riêng bị hệ thống từ chối cả TCP lẫn IPC; vì vậy kết quả kiểm tra tự động tại đây là thực thi 22 cell bằng IPython, chưa phải chạy bằng kernel Jupyter tách riêng. Kết quả người dùng chạy trên Kaggle được ghi riêng bên dưới.
 
 Unit test đọc trực tiếp cell trong notebook bàn giao. Không có bản logic mô phỏng riêng dùng thay việc kiểm tra notebook.
 
 ## Trạng thái thực tế
+
+Ngày 15/12/2026, người dùng báo đã chọn **Run All** trên Kaggle và gửi ảnh ô kết quả cuối: `Market rows: 8 | products/delivery groups: 2 | supplier joins: 1 | errors: 0`. Ảnh xác nhận ô cuối đã có output; chưa kiểm tra độc lập log của toàn bộ cell, phiên kernel mới hoặc hash source trong Kaggle. Giá thị trường trong ảnh có nhãn `INDEXED_HISTORICAL_SNAPSHOT`, supplier có nhãn `SAMPLE` và `UNKNOWN_TIME`; đây chưa phải kiểm chứng lấy giá trực tiếp. Bước tiếp theo là điền dữ liệu, phí, tỷ giá và vốn thực tế theo mục **Nhập dữ liệu của bạn**.
 
 Xem [HANDOFF.md](HANDOFF.md) để biết kiểm tra đã chạy và các phần cần dữ liệu/quyền. Chạy thành công bằng fixture hoặc dữ liệu mẫu xác nhận hành vi code; không xác nhận quyền Discord, phiên GGsel hay giá/stock ngoài thị trường.

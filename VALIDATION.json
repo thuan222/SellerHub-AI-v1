@@ -37,5 +37,22 @@
   "nbformat": "5.11.1",
   "separate_jupyter_kernel_verified": false,
   "separate_kernel_blocker": "Environment denied ZeroMQ TCP and IPC sockets",
-  "optional_embedding_model_verified": false
+  "optional_embedding_model_verified": false,
+  "user_kaggle_observation": {
+    "recorded_date": "2026-12-15",
+    "evidence": "USER_PROVIDED_SCREENSHOT_AFTER_REPORTED_RUN_ALL",
+    "last_cell_output_observed": true,
+    "market_rows": 8,
+    "products_delivery_groups": 2,
+    "supplier_joins": 1,
+    "seller_scan_errors": 0,
+    "market_data_scope": "INDEXED_HISTORICAL_SNAPSHOT",
+    "supplier_data_scope": "SAMPLE",
+    "supplier_time_status": "UNKNOWN_TIME",
+    "all_cell_logs_independently_reviewed": false,
+    "fresh_kernel_run_verified": false,
+    "source_hash_verified": false,
+    "exported_files_independently_verified": false,
+    "live_connection_verified": false
+  }
 }

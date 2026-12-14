@@ -1,7 +1,7 @@
 # SellerHub-AI-v1 — bàn giao cập nhật 1.7
 
 Ngày làm việc: 15/12/2026. Repo người dùng chỉ định: `thuan222/SellerHub-AI-v1`.
-Nhánh bàn giao: `work/complete-mm2-pricing`. Bắt đầu từ `main` tại `b0049b15f9859eac61b455e09c5e9a9383283443`.
+Nhánh bàn giao: `main`. Bản code từ `work/complete-mm2-pricing` đã được merge qua PR #1, commit `50e90f84cf2c1c4bd5e3f2f690a74a5a6249370e`, theo yêu cầu người dùng để pull về. Bắt đầu từ `main` tại `b0049b15f9859eac61b455e09c5e9a9383283443`.
 
 ## Trạng thái
 
@@ -23,6 +23,7 @@ File chính vẫn là `SellerHub-AI-v1.1.ipynb` để nhập lại vào Kaggle t
 - [x] CSV/JSON ghi hoàn chỉnh bằng file tạm; số tiền JSON là chuỗi Decimal chính xác; xử lý văn bản có thể thành công thức bảng tính.
 - [x] File template đã tồn tại được giữ nguyên khi chạy lại. Mẫu shop có đủ 54 ID nhưng để trống giá/vốn.
 - [x] Thêm README, requirements, runner và bộ kiểm thử đọc trực tiếp từ notebook bàn giao.
+- [x] Người dùng báo đã Run All trên Kaggle và gửi ảnh ô kết quả cuối ngày 15/12/2026: 8 dòng giá, 2 nhóm sản phẩm/giao hàng, 1 dòng ghép supplier, 0 lỗi ở phần này. Phân biệt bằng chứng từ ảnh với kiểm tra tự động và với kết nối trực tiếp.
 
 ## File sửa/thêm
 
@@ -51,10 +52,13 @@ Môi trường: Python 3.12.16, pandas 2.2.3, IPython 9.19.1, nbformat 5.11.1.
 | `git diff --check` | Đạt |
 | Luồng CSV `DEMO=False` bằng fixture | Đọc file → kiểm tra nguồn/giá → tính → xuất JSON chính xác; dữ liệu nguồn không bị đổi và URL có credential giả lập không xuất ra |
 | File đầu ra mặc định | 48 set catalog; 54 dòng shop template; 67 dòng supplier mẫu; 65 nhóm giá supplier; 8 quote GGsel lịch sử; 4 dòng engine demo |
+| Ảnh Kaggle do người dùng cung cấp sau khi báo Run All | Ô cuối hiển thị `Market rows: 8`, `products/delivery groups: 2`, `supplier joins: 1`, `errors: 0`; chưa đọc độc lập log toàn bộ cell hay kiểm tra hash source của phiên này |
 
 Giá demo vẫn là giá thử. Ví dụ regression Harvester cho kết quả 799 RUB và lợi nhuận 139.10 RUB theo cấu hình mẫu; đây không phải khuyến nghị giá thật.
 
-**Giới hạn kernel:** đã thử Jupyter kernel riêng qua TCP và IPC, đều bị môi trường từ chối socket ZeroMQ với `Operation not permitted`. Không thay quyền hoặc vượt chặn. Runner có chế độ IPython cùng tiến trình, thực thi toàn bộ code thật mà không cần socket; đó là chế độ đã kiểm chứng. Nhánh `--engine kernel` và phiên Kaggle thật chưa được kiểm chứng tại đây.
+**Giới hạn kernel trong môi trường trợ lý:** đã thử Jupyter kernel riêng qua TCP và IPC, đều bị môi trường từ chối socket ZeroMQ với `Operation not permitted`. Không thay quyền hoặc vượt chặn. Runner có chế độ IPython cùng tiến trình, thực thi toàn bộ code thật mà không cần socket; đó là chế độ đã kiểm chứng tự động. Nhánh `--engine kernel` chưa được kiểm chứng tại đây.
+
+**Bằng chứng Kaggle từ người dùng:** ảnh cho thấy output ô cuối và nhánh `main`/file `SellerHub-AI-v1.1.ipynb` trong panel GitHub. Dữ liệu thị trường là `INDEXED_HISTORICAL_SNAPSHOT`; dòng so supplier dùng `SAMPLE` và `UNKNOWN_TIME`. Ảnh không chứng minh chạy lại toàn bộ cell trong kernel sạch, không xác nhận các file xuất ra, hash notebook hoặc HTTP/Discord trực tiếp. Không nâng trạng thái kết nối live hay thay kết quả 22 cell kiểm tra tự động bằng kết quả suy đoán từ ảnh.
 
 ## Phần còn cần dữ liệu/quyền thực tế
 
@@ -66,6 +70,6 @@ Giá demo vẫn là giá thử. Ví dụ regression Harvester cho kết quả 79
 
 ## Tiếp tục từ đây
 
-Dùng file notebook trong nhánh bàn giao hoặc gói source kèm README. Chạy Run All ở DEMO trước, sau đó dùng hai template và cấu hình dữ liệu thật. Chỉ có thể xác minh các connector/live ở trên khi có nguồn và quyền phù hợp; không cần lặp lại việc kiểm tra source đã hoàn thành.
+Dùng file notebook trên `main` hoặc gói source kèm README. Người dùng đã báo chạy Run All và cung cấp output mặc định ở ô cuối; bước tiếp theo là dùng hai template và cấu hình dữ liệu thật, không cần yêu cầu chạy lại chỉ để xác nhận ảnh này. Cần báo giá mới có nguồn/thời điểm, giá bán/vốn thật, phí và tỷ giá thực tế. Chỉ có thể xác minh các connector/live ở trên khi có nguồn và quyền phù hợp; không cần lặp lại việc kiểm tra source đã hoàn thành.
 
 Các sửa đổi thử nghiệm trong checkout ứng dụng `thuan222/sellerhub` trước khi người dùng chỉ định repo được giữ riêng, chưa gửi lên GitHub và không thuộc bản bàn giao notebook này. Kết quả test của ứng dụng đó không được tính vào các con số trên.
