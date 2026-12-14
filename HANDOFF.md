@@ -1,0 +1,71 @@
+# SellerHub-AI-v1 — bàn giao cập nhật 1.7
+
+Ngày làm việc: 15/12/2026. Repo người dùng chỉ định: `thuan222/SellerHub-AI-v1`.
+Nhánh bàn giao: `work/complete-mm2-pricing`. Bắt đầu từ `main` tại `b0049b15f9859eac61b455e09c5e9a9383283443`.
+
+## Trạng thái
+
+**Đã hoàn thiện và kiểm chứng phần notebook xử lý dữ liệu/đối chiếu giá chỉ xem trước. Chưa hoàn thành hệ thống đồng bộ trực tiếp và tự đổi giá trên sàn.** Các phần chưa thể xác minh được nêu rõ bên dưới; không có tác vụ đang chạy nền sau khi bàn giao.
+
+File chính vẫn là `SellerHub-AI-v1.1.ipynb` để nhập lại vào Kaggle thuận tiện. Giữ cấu trúc 32 cell, 48 set lịch sử, 6 ID ví dụ và đủ 67 báo giá mẫu supplier. Xóa metadata widget/model và lịch sử thực thi cũ, thêm ID cell ổn định; không sửa hoặc đưa file dữ liệu riêng của người dùng vào repo.
+
+## Đã hoàn thành
+
+- [x] Đọc đúng repo, source và phạm vi hiện có theo link người dùng; chia công việc engine, supplier và scanner cho các agent, rồi tích hợp vào cùng notebook.
+- [x] Engine dùng tên shop `TheFlash247`, giữ vốn tồn kho riêng với giá supplier, thêm giới hạn biến động giá 30% mặc định cho thử nghiệm và chặn thay đổi vượt giới hạn.
+- [x] Kiểm tra kiểu dữ liệu, số hữu hạn, độ chính xác, giới hạn số tiền/dòng, tỷ giá, giá hiện tại, stock, ID và set chưa xác minh; giá lỗi có lý do rõ ràng.
+- [x] Thời điểm cần timezone và được so với giờ của lần chạy hiện tại. Link báo giá đúng nguồn HTTPS; URL có dạng thông tin đăng nhập bị loại và không bị in ra từ preview đầu vào.
+- [x] Parser supplier giữ các mẫu hiện có, chặn số âm/sai, giá thiếu đơn vị, alias mâu thuẫn, link hoặc kiểu dữ liệu không phù hợp. File JSON rỗng do người dùng cung cấp không chuyển sang dữ liệu mẫu.
+- [x] Xếp giá thấp nhất riêng theo nguồn và nhóm thời điểm; không cộng stock hay coi stock khai báo lớn hơn là đáng tin hơn. Phân tích nhập thêm giữ nguồn/thời điểm, loại shop mình và luôn là giả định chưa xác minh.
+- [x] Scanner HTTP dùng thư viện chuẩn, URL allowlist, không cookie/auth/redirect, giới hạn kích thước/thời gian/tần suất và kiểm tra robots. Mặc định không gọi mạng; 403/429 dừng và có cooldown.
+- [x] Parser thị trường kiểm tra sản phẩm, rarity, variant, giao hàng, rating, số seller/offer và giá; giá lịch sử, dữ liệu dán/HTTP và loại giao hàng không bị gộp chung.
+- [x] Model AI và pip install không tự chạy. Chế độ mặc định dùng exact/lexical; embeddings bật riêng và có fallback.
+- [x] CSV/JSON ghi hoàn chỉnh bằng file tạm; số tiền JSON là chuỗi Decimal chính xác; xử lý văn bản có thể thành công thức bảng tính.
+- [x] File template đã tồn tại được giữ nguyên khi chạy lại. Mẫu shop có đủ 54 ID nhưng để trống giá/vốn.
+- [x] Thêm README, requirements, runner và bộ kiểm thử đọc trực tiếp từ notebook bàn giao.
+
+## File sửa/thêm
+
+| File | Vai trò |
+| --- | --- |
+| `SellerHub-AI-v1.1.ipynb` | Toàn bộ ứng dụng notebook; không cần các fragment trong môi trường phát triển |
+| `README.md` | Cách chạy Kaggle/local, cấu hình, dữ liệu vào và file đầu ra |
+| `requirements.txt`, `requirements-dev.txt` | Phụ thuộc xử lý và kiểm chứng; không ép tải model AI |
+| `scripts/run_notebook.py` | Thực thi toàn bộ cell và ghi báo cáo kiểm chứng |
+| `tests/notebook_support.py` | Đọc source của chính notebook, output tách vào thư mục tạm |
+| `tests/test_pricing.py` | 12 bài kiểm tra engine, config, nguồn, Decimal và xuất file |
+| `tests/test_suppliers.py` | 18 bài kiểm tra parser, nguồn/thời điểm, alias và phép tính nhập thêm |
+| `tests/test_scanners.py` | 13 bài kiểm tra parser, HTTP giả lập và giới hạn truy cập |
+| `tests/test_notebook_workflow.py` | 5 bài kiểm tra mặc định không tải model, template, xuất file và luồng CSV dữ liệu thật bằng fixture |
+| `.gitignore`, `HANDOFF.md` | Loại output/dữ liệu môi trường khỏi source, lưu trạng thái bàn giao |
+
+## Kiểm tra thực tế
+
+Môi trường: Python 3.12.16, pandas 2.2.3, IPython 9.19.1, nbformat 5.11.1.
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| `python -m unittest discover -s tests` | **48/48 đạt**, không dùng override fragment; đọc chính `.ipynb` bàn giao |
+| `python scripts/run_notebook.py --save-executed ./validation-output/review.executed.ipynb` | **22/22 cell code thực thi bằng IPython**, không có lỗi; tạo 20 file CSV/JSON dữ liệu |
+| Kiểm tra notebook schema/AST | Hợp lệ; đủ 32 ID cell duy nhất; source giao không kèm output cũ |
+| `git diff --check` | Đạt |
+| Luồng CSV `DEMO=False` bằng fixture | Đọc file → kiểm tra nguồn/giá → tính → xuất JSON chính xác; dữ liệu nguồn không bị đổi và URL có credential giả lập không xuất ra |
+| File đầu ra mặc định | 48 set catalog; 54 dòng shop template; 67 dòng supplier mẫu; 65 nhóm giá supplier; 8 quote GGsel lịch sử; 4 dòng engine demo |
+
+Giá demo vẫn là giá thử. Ví dụ regression Harvester cho kết quả 799 RUB và lợi nhuận 139.10 RUB theo cấu hình mẫu; đây không phải khuyến nghị giá thật.
+
+**Giới hạn kernel:** đã thử Jupyter kernel riêng qua TCP và IPC, đều bị môi trường từ chối socket ZeroMQ với `Operation not permitted`. Không thay quyền hoặc vượt chặn. Runner có chế độ IPython cùng tiến trình, thực thi toàn bộ code thật mà không cần socket; đó là chế độ đã kiểm chứng. Nhánh `--engine kernel` và phiên Kaggle thật chưa được kiểm chứng tại đây.
+
+## Phần còn cần dữ liệu/quyền thực tế
+
+1. **Discord trực tiếp:** hiện đọc văn bản/JSON được cung cấp. Cần nguồn xuất hoặc connector được quản trị viên cho phép để đọc server tự động. Không nhập Discord user token, cookie hoặc mật khẩu vào notebook.
+2. **GGsel HTTP/live:** logic đã được kiểm thử bằng transport giả lập; chưa xác minh quyền truy cập tự động, DOM/HTTP hiện tại hoặc stock thật trên các URL thí điểm. Snapshot không có thời điểm xác minh giá.
+3. **Cấu hình kinh doanh:** cần phí, tỷ giá, vốn thật, các alias/thành phần set đã được xác minh. Giá và phí mặc định là minh họa.
+4. **Embeddings:** default lexical đã chạy; chưa tải và kiểm chứng model embeddings trong môi trường này. Bật tùy chọn ở mục 3 khi có môi trường thích hợp.
+5. **Ghi giá/đăng hàng/triển khai:** notebook không có những thao tác này. Không có sản phẩm hoặc giá thật nào bị thay đổi trong phiên làm việc.
+
+## Tiếp tục từ đây
+
+Dùng file notebook trong nhánh bàn giao hoặc gói source kèm README. Chạy Run All ở DEMO trước, sau đó dùng hai template và cấu hình dữ liệu thật. Chỉ có thể xác minh các connector/live ở trên khi có nguồn và quyền phù hợp; không cần lặp lại việc kiểm tra source đã hoàn thành.
+
+Các sửa đổi thử nghiệm trong checkout ứng dụng `thuan222/sellerhub` trước khi người dùng chỉ định repo được giữ riêng, chưa gửi lên GitHub và không thuộc bản bàn giao notebook này. Kết quả test của ứng dụng đó không được tính vào các con số trên.

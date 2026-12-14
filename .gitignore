@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+sellerhub_ai_output/
+validation-output/
+*.executed.ipynb
+.ipynb_checkpoints/
+
