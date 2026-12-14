@@ -1,4 +1,5 @@
 import copy
+from datetime import datetime, timezone
 from decimal import Decimal
 from email.message import Message
 from io import BytesIO
@@ -28,6 +29,39 @@ def detail_page(title='Harvester Ancient', rarity='Ancient'):
         lines += [f'{seller}Image4.9(20)', f'{title} | Murder Mystery 2',
                   f'{delivery} delivery Normal {rarity}', f'{price} ₽', 'Buy']
     return '\n'.join(lines)
+
+
+def year_detail_page(year='2021', split_attributes=False):
+    """Reconstructed layout only: invented sellers/prices, no seller descriptions."""
+    lines = ['Другие предложения 8', 'Продавцы: 8 · Предложения: 8']
+    for number in range(8):
+        seller = 'TheFlash247' if number == 0 else f'Fixture Seller {number}'
+        delivery = 'Ручная выдача' if number % 2 == 0 else 'Автоматическая выдача'
+        attributes = [delivery, 'Обычный', 'Древний', year]
+        if split_attributes:
+            attributes = delivery.split(' ', 1) + attributes[1:]
+        lines += [f'{seller}Image4,9(20)', 'Harvester Ancient | Murder Mystery 2',
+                  ('\n' if split_attributes else ' ').join(attributes), f'{100 + number},00 ₽', 'Купить']
+    return '\n'.join(lines)
+
+
+def inline_detail_html():
+    """Inline boundaries can occur inside names, ratings, titles and prices."""
+    blocks = ['<h2>Other offers <span>3</span></h2>',
+              '<div>Sellers: <span>3</span> · Offers: <span>3</span></div>']
+    for prefix, suffix, price, delivery in [
+        ('TheFlash', '247', '100.00', 'Manual'),
+        ('Fixture', 'Shop', '110.00', 'Manual'),
+        ('Fast', 'Shop', '90.00', 'Automatic'),
+    ]:
+        integer, fraction = price.split('.')
+        blocks.append(
+            f'<article><div>{prefix}<span>{suffix}</span><span>4</span><span>.</span><b>9</b>(20)</div>'
+            '<h3>Harv<span>ester</span> <strong>Ancient</strong> | Murder Mystery 2</h3>'
+            f'<div><span>{delivery} delivery</span>\n <span>Normal</span> <span>Ancient</span>\n <span>2021</span></div>'
+            f'<div><span>{integer[:1]}</span><span>{integer[1:]}</span><b>.</b><span>{fraction}</span><span> ₽</span></div>'
+            '<button><span>Buy</span></button></article>')
+    return ''.join(blocks)
 
 
 class PublicResponse:
@@ -139,6 +173,82 @@ class ScannerTests(unittest.TestCase):
         self.assertTrue(all(row['lowest_other_shop_rub'] is None for row in self.ns['rank_detail_prices'](records, [])))
         with self.assertRaises(ValueError):
             self.ns['rank_detail_prices'](records, 'TheFlash247')
+
+    def test_detail_year_metadata_supports_eight_mixed_delivery_offers_without_verification(self):
+        for split in (False, True):
+            with self.subTest(split_attributes=split):
+                rows = self.ns['parse_detail_text'](HARVESTER, year_detail_page(split_attributes=split), scope='FIXTURE')
+                self.assertEqual(len(rows), 8)
+                self.assertEqual([row['delivery'] for row in rows].count('manual'), 4)
+                self.assertEqual([row['delivery'] for row in rows].count('automatic'), 4)
+                self.assertTrue(all(row['data_scope'] == 'FIXTURE' for row in rows))
+                self.assertTrue(all(not row['observed_at'] and not row['retrieved_at'] for row in rows))
+                self.assertTrue(all(not row['stock_verified'] and not row['identity_verified'] for row in rows))
+                self.assertTrue(all(row['variant'] == 'normal' and row['rarity'] == 'ancient' for row in rows))
+                summary = {row['delivery']:row for row in self.ns['rank_detail_prices'](rows, ['TheFlash247'])}
+                self.assertEqual(summary['manual']['lowest_displayed_rub'], Decimal('100'))
+                self.assertEqual(summary['manual']['lowest_other_shop_rub'], Decimal('102'))
+                self.assertEqual(summary['automatic']['lowest_other_shop_rub'], Decimal('101'))
+                self.assertEqual(summary['manual']['other_shop_count'], 3)
+        historical = self.ns['parse_detail_text'](HARVESTER, year_detail_page(), scope='INDEXED_HISTORICAL_SNAPSHOT')
+        self.assertTrue(all(row['data_scope'] == 'INDEXED_HISTORICAL_SNAPSHOT' and not row['observed_at'] for row in historical))
+
+    def test_detail_year_is_bounded_and_does_not_relax_product_identity(self):
+        current_year = datetime.now(timezone.utc).year
+        for year in ('2000', str(current_year)):
+            with self.subTest(year=year):
+                self.assertEqual(len(self.ns['parse_detail_text'](HARVESTER, year_detail_page(year), scope='FIXTURE')), 8)
+        invalid = [year_detail_page(year) for year in ('1999', str(current_year + 1), '9999', '202', '20210',
+                                                      '-2021', '20x1', '2021 2022', '2021 extra')]
+        valid = year_detail_page()
+        invalid += [
+            valid.replace('Обычный', 'Хрома'),
+            valid.replace('Обычный', 'Chroma'),
+            valid.replace('Древний', 'Божественный'),
+            valid.replace('Древний 2021', '2021 Древний'),
+            valid.replace('Harvester Ancient', 'Elderwood Set Godly'),
+            valid.replace('Продавцы: 8', 'Продавцы: 7'),
+            valid.replace('Предложения: 8', 'Предложения: 9'),
+            valid.replace('Другие предложения 8', 'Другие предложения 9'),
+            valid + '\nДругие предложения 1\nПродавцы: 1 · Предложения: 1',
+        ]
+        for text in invalid:
+            with self.subTest(text=text[:100]), self.assertRaises(ValueError):
+                self.ns['parse_detail_text'](HARVESTER, text, scope='FIXTURE')
+
+    def test_duplicate_displayed_cards_and_inconsistent_ranked_attributes_are_rejected(self):
+        valid = year_detail_page()
+        first_card = '\n'.join(valid.splitlines()[2:7])
+        nine = valid.replace('Другие предложения 8', 'Другие предложения 9').replace('Предложения: 8', 'Предложения: 9')
+        with self.assertRaisesRegex(ValueError, 'Duplicate displayed offer'):
+            self.ns['parse_detail_text'](HARVESTER, nine + '\n' + first_card, scope='FIXTURE')
+        # Multiple distinguishable offers from one seller remain supported.
+        for extra in (first_card.replace('100,00 ₽', '120,00 ₽'), first_card.replace('Ручная', 'Автоматическая')):
+            rows = self.ns['parse_detail_text'](HARVESTER, nine + '\n' + extra, scope='FIXTURE')
+            self.assertEqual(len(rows), 9)
+            self.assertEqual(sum(group['offer_count'] for group in self.ns['rank_detail_prices'](rows, ['TheFlash247'])), 9)
+        rows = self.ns['parse_detail_text'](HARVESTER, valid, scope='FIXTURE')
+        with self.assertRaisesRegex(ValueError, 'Duplicate displayed offer'):
+            self.ns['rank_detail_prices'](rows + [dict(rows[0])], ['TheFlash247'])
+        for field, value in (('rarity', 'godly'), ('variant', 'chroma'), ('category', 'SET')):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                self.ns['rank_detail_prices']([{**rows[0], field:value}], ['TheFlash247'])
+        with self.assertRaises(ValueError):
+            self.ns['rank_detail_prices']([{'item_id':HARVESTER}], ['TheFlash247'])
+
+    def test_html_inline_text_preserves_identity_ratings_prices_and_attribute_spacing(self):
+        visible = self.ns['public_html_text'](inline_detail_html())
+        self.assertIn('TheFlash2474.9(20)', visible)
+        self.assertNotIn('TheFlash 247', visible)
+        self.assertIn('Harvester Ancient | Murder Mystery 2', visible)
+        self.assertIn('Manual delivery Normal Ancient 2021', visible)
+        self.assertIn('110.00 ₽', visible)
+        rows = self.ns['parse_detail_text'](HARVESTER, visible, scope='FIXTURE')
+        self.assertEqual([row['seller'] for row in rows], ['TheFlash247', 'FixtureShop', 'FastShop'])
+        self.assertEqual([row['price_rub'] for row in rows], [Decimal('100'), Decimal('110'), Decimal('90')])
+        summary = {row['delivery']:row for row in self.ns['rank_detail_prices'](rows, ['TheFlash247'])}
+        self.assertEqual(summary['manual']['other_shop_at_min'], 'FixtureShop')
+        self.assertEqual(summary['manual']['lowest_other_shop_rub'], Decimal('110'))
 
     def test_detail_records_reject_invalid_prices_sources_and_product_retargeting(self):
         for price in [True, '-1', '0', 'NaN', 'Infinity', '1e3', '1000000000000']:
@@ -275,7 +385,7 @@ class ScannerTests(unittest.TestCase):
 
     def test_html_and_file_text_readers_bound_input_and_remove_executable_content(self):
         text = self.ns['public_html_text']('<head>Wrong title</head><div>Seller<span>Name</span></div><script>Secret script</script><p>100 &amp; 200 ₽</p>')
-        self.assertEqual(text, 'Seller Name\n100 & 200 ₽')
+        self.assertEqual(text, 'SellerName\n100 & 200 ₽')
         path = Path(self.ns['OUT']) / 'input.txt'
         path.write_text('x' * 400001, encoding='utf-8')
         with self.assertRaises(ValueError):

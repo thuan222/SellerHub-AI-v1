@@ -1,7 +1,7 @@
 {
   "notebook": "SellerHub-AI-v1.1.ipynb",
-  "source_sha256": "e11729e686af47845a9fe6a28dd0f1c7291706cf6419c9b3c5896b34072f600e",
-  "executed_code_cells": 22,
+  "source_sha256": "060330066cd48043eda5116b88abe3f4b98659b8a20bceb19b63985c4a971683",
+  "executed_code_cells": 23,
   "errors": 0,
   "verification": "IN_PROCESS_IPYTHON",
   "kernel_transport": null,
@@ -26,11 +26,21 @@
     "mm2_observed_labels.csv",
     "mm2_sets_catalog.csv",
     "offers_template.csv",
+    "run_status.json",
     "shop_template.csv"
   ],
+  "notebook_version": "1.8",
   "validation_date": "2026-12-15",
-  "unit_tests_passed": 48,
+  "unit_tests_passed": 77,
   "unit_tests_failed": 0,
+  "unit_tests_by_module": {
+    "test_notebook_workflow": 14,
+    "test_pricing": 13,
+    "test_run_status": 8,
+    "test_scanners": 17,
+    "test_suppliers": 25
+  },
+  "unit_tests_read_delivered_notebook": true,
   "python": "3.12.16",
   "pandas": "2.2.3",
   "ipython": "9.19.1",
@@ -53,6 +63,16 @@
     "fresh_kernel_run_verified": false,
     "source_hash_verified": false,
     "exported_files_independently_verified": false,
-    "live_connection_verified": false
+    "live_connection_verified": false,
+    "release_context": "1.7",
+    "current_1_8_release_on_kaggle_verified": false
+  },
+  "public_http_probe": {
+    "recorded_date": "2026-12-15",
+    "robots_fetched": false,
+    "error_type": "MarketFetchError",
+    "error": "Cannot read the public page; stopped without retry.",
+    "product_requests_sent": false,
+    "live_prices_verified": false
   }
 }

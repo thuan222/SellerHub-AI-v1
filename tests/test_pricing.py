@@ -51,6 +51,26 @@ class PricingTests(unittest.TestCase):
         self.assertFalse(self.ns['result']['write_enabled'].any())
         self.assertTrue(self.ns['result']['data_scope'].eq('DEMO').all())
 
+    def test_real_data_does_not_use_demo_policy_until_inputs_are_confirmed(self):
+        self.ns['DEMO'] = False
+        self.ns['PRICING_CONFIG_CONFIRMED'] = False
+        result, valid, rejected = self.build()
+        row = result.iloc[0]
+        self.assertEqual(len(valid), 2)
+        self.assertFalse(rejected)
+        self.assertEqual(row.status, 'UNCONFIRMED_PRICING_POLICY')
+        self.assertEqual(row.policy_status, 'NOT_CONFIRMED')
+        self.assertEqual(row.ggsel_min_rub, Decimal('800'))
+        self.assertEqual(row.inventory_cost_rub, Decimal('580'))
+        for field in ('market_target_rub', 'safe_floor_rub', 'suggested_price_rub',
+                      'profit_at_suggested_rub', 'estimated_restock_profit_rub', 'change_pct'):
+            self.assertIsNone(row[field], field)
+        self.ns['PRICING_CONFIG_CONFIRMED'] = True
+        confirmed, _, _ = self.build()
+        self.assertEqual(confirmed.iloc[0].suggested_price_rub, Decimal('799'))
+        self.assertEqual(confirmed.iloc[0].policy_status, 'USER_CONFIRMED_INPUT')
+        self.assertFalse(confirmed.iloc[0].write_enabled)
+
     def test_invalid_configurations_fail_explicitly_before_calculation(self):
         cases = [
             {'FEE': Decimal('NaN')}, {'FEE': Decimal('Infinity')}, {'FEE': '1'}, {'FEE': True},
@@ -60,7 +80,8 @@ class PricingTests(unittest.TestCase):
             {'MAX_CHANGE_PCT': '0'}, {'MAX_CHANGE_PCT': '101'}, {'MAX_CHANGE_PCT': float('nan')},
             {'MAX_AGE_HOURS': float('inf')}, {'MAX_AGE_HOURS': 0}, {'MAX_AGE_HOURS': 169},
             {'MAX_AGE_HOURS': Decimal('1e-10000000')}, {'MAX_INPUT_ROWS': True},
-            {'DEMO': 'False'}, {'OWN_SELLER': ''}, {'OWN_SELLER': None},
+            {'PRICING_CONFIG_CONFIRMED': 'True'}, {'PRICING_CONFIG_CONFIRMED': 1},
+            {'PRICING_CONFIG_CONFIRMED': None}, {'DEMO': 'False'}, {'OWN_SELLER': ''}, {'OWN_SELLER': None},
             {'FX_TO_RUB': {'RUB': Decimal('2')}}, {'FX_TO_RUB': {'RUB': True}},
             {'FX_TO_RUB': {'RUB': Decimal('1'), 'USD': Decimal('NaN')}},
             {'FX_TO_RUB': {'RUB': Decimal('1'), 'USD': 0}},
@@ -127,6 +148,7 @@ class PricingTests(unittest.TestCase):
             self.supplier['url'],
         ]
         self.ns['DEMO'] = False
+        self.ns['PRICING_CONFIG_CONFIRMED'] = True
         result, valid, rejected = self.build([self.supplier, self.competitor] +
             [dict(self.competitor, price='1', url=url) for url in invalid_urls])
         self.assertEqual(len(valid), 2)
@@ -143,6 +165,7 @@ class PricingTests(unittest.TestCase):
 
     def test_own_shop_and_unconfirmed_set_rows_cannot_be_used_as_competitors(self):
         self.ns['DEMO'] = False
+        self.ns['PRICING_CONFIG_CONFIRMED'] = True
         records = [self.supplier, self.competitor,
                    dict(self.competitor, price='1', seller='  theflash247  '),
                    dict(self.competitor, price='2', seller='ＴｈｅＦｌａｓｈ２４７')]

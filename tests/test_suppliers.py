@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from notebook_support import notebook_namespace
 
@@ -169,6 +170,44 @@ class SupplierTests(unittest.TestCase):
         rows[0]['url'] = 'https://discord.com/channels/1/2/3'
         self.assertEqual(self.rank(rows)[2], [])
 
+    def test_own_supplier_is_excluded_from_rank_minimum_and_channel_without_mutation(self):
+        guild, channel = next(iter(self.ns['DISCORD_CHANNELS']))
+        link = f'https://discord.com/channels/{guild}/{channel}/12345'
+        for seller in ['TheFlash247', '  tHeFlAsH247  ', 'ＴｈｅＦｌａｓｈ２４７']:
+            with self.subTest(seller=seller):
+                rows, _ = self.parse([
+                    self.message('1', seller=seller, url=link),
+                    self.message('2', seller='TheFlash247_store', url=link),
+                    self.message('3', seller='Supplier A', url=link),
+                ])
+                before = copy.deepcopy(rows)
+                ranked, best, channels, _ = self.rank(rows)
+                self.assertEqual({row['seller'] for row in ranked}, {'TheFlash247_store', 'Supplier A'})
+                self.assertEqual(len(best), 1)
+                self.assertEqual(best[0]['seller'], 'TheFlash247_store')
+                self.assertEqual(best[0]['min_quoted_usd'], Decimal('2'))
+                self.assertEqual(best[0]['quote_count'], 2)
+                self.assertEqual(len(channels), 1)
+                self.assertEqual(channels[0]['seller'], 'TheFlash247_store')
+                self.assertEqual(channels[0]['min_quoted_usd'], Decimal('2'))
+                self.assertEqual(channels[0]['quote_count'], 2)
+                self.assertEqual(rows, before)
+        own_rows, _ = self.parse([self.message('1', seller='TheFlash247')])
+        self.assertEqual(self.rank(own_rows), ([], [], [], []))
+
+    def test_own_supplier_matching_collapses_whitespace_but_does_not_remove_it(self):
+        with patch.dict(self.ns, {'OWN_SELLER': '  The   Flash 247  '}):
+            rows, _ = self.parse([
+                self.message('1', seller='ＴＨＥ\u3000ＦＬＡＳＨ\u3000２４７'),
+                self.message('1.5', seller='the\t flash  247'),
+                self.message('2', seller='TheFlash247'),
+                self.message('3', seller='The Flash 247 Plus'),
+            ])
+            ranked, best, _, _ = self.rank(rows)
+        self.assertEqual({row['seller'] for row in ranked}, {'TheFlash247', 'The Flash 247 Plus'})
+        self.assertEqual(best[0]['seller'], 'TheFlash247')
+        self.assertEqual(best[0]['min_quoted_usd'], Decimal('2'))
+
     def test_variants_full_sets_and_stock_claims_remain_distinct(self):
         rows, _ = self.parse([self.message(text='WTS\n2x Bringer Set $5/1\n1x Chroma Bringer Set $10/1\n'
                                                    '3x Full Elderwood Set $12/1\n4x Elderwood Set $2/1')])
@@ -188,6 +227,57 @@ class SupplierTests(unittest.TestCase):
         for rate in [True, 'NaN', 'Infinity', '0', '-1', '1e100000', '0.000000001']:
             with self.subTest(rate=rate), self.assertRaises(ValueError):
                 self.parse([self.message()], rate=rate)
+
+    def test_unpaired_surrogates_are_rejected_by_field_without_echoing_input(self):
+        for field in ('text', 'url', 'seller', 'observed_at'):
+            for surrogate in ('\ud800', '\udfff'):
+                with self.subTest(field=field, surrogate=ord(surrogate)):
+                    invalid = self.message(**{field: 'private-input-' + surrogate})
+                    with self.assertRaises(ValueError) as caught:
+                        self.parse([self.message(), invalid])
+                    self.assertEqual(str(caught.exception),
+                                     f'Message 2 {field} must contain valid Unicode text.')
+                    self.assertNotIn('private-input', str(caught.exception))
+
+    def test_json_surrogate_input_produces_scoped_error_and_empty_exports(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'messages.json'
+            for field in ('text', 'url', 'seller', 'observed_at'):
+                with self.subTest(field=field):
+                    path.write_text(json.dumps([self.message(**{field: 'private-input-\ud800'})]),
+                                    encoding='utf-8')
+                    overrides = {'DISCORD_MESSAGES_JSON': str(path),
+                                 'DISCORD_USE_USER_SAMPLES': True,
+                                 'suggest_items': lambda *args, **kwargs: []}
+                    with notebook_namespace([1, 3, 17, 18, 20], overrides=overrides) as ns:
+                        self.assertEqual(ns['rows'], [])
+                        self.assertFalse(ns['using_samples'])
+                        self.assertEqual(ns['DISCORD_INPUT_ISSUES'], [{
+                            'input': 'discord', 'code': 'DISCORD_INPUT_ERROR',
+                            'message': f'Message 1 {field} must contain valid Unicode text.',
+                        }])
+                        with (ns['OUT'] / 'discord_supplier_preview.csv').open(
+                                encoding='utf-8', newline='') as stream:
+                            self.assertEqual(list(csv.DictReader(stream)), [])
+
+    def test_valid_unicode_and_json_emoji_surrogate_pair_round_trip_to_csv(self):
+        message = self.message(text='WTS MM2\n2x Kiếm đẹp 🗡️ $5/1', seller='Người bán 😀')
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'messages.json'
+            # JSON encodes emoji as a valid surrogate pair; its decoder restores a scalar.
+            path.write_text(json.dumps([message]), encoding='utf-8')
+            overrides = {'DISCORD_MESSAGES_JSON': str(path),
+                         'suggest_items': lambda *args, **kwargs: []}
+            with notebook_namespace([1, 3, 17, 18, 20], overrides=overrides) as ns:
+                self.assertEqual(ns['DISCORD_INPUT_ISSUES'], [])
+                self.assertEqual(len(ns['rows']), 1)
+                self.assertEqual(ns['rows'][0]['item_text'], 'Kiếm đẹp 🗡️')
+                self.assertEqual(ns['rows'][0]['seller'], 'Người bán 😀')
+                with (ns['OUT'] / 'discord_supplier_preview.csv').open(
+                        encoding='utf-8', newline='') as stream:
+                    exported = list(csv.DictReader(stream))
+                self.assertEqual(exported[0]['item_text'], 'Kiếm đẹp 🗡️')
+                self.assertEqual(exported[0]['seller'], 'Người bán 😀')
 
     def test_whatif_uses_decimal_fees_and_rounds_floor_up_to_the_tick(self):
         quote = {**self.best(), 'min_quoted_usd': '10'}
@@ -240,6 +330,21 @@ class SupplierTests(unittest.TestCase):
         self.assertEqual(prices[('historical_snapshot', 'UNKNOWN_TIME')], Decimal('20'))
         self.assertTrue(all(row['data_scope'] == 'SAMPLE' and row['write_enabled'] is False for row in result))
 
+    def test_whatif_rechecks_direct_supplier_minima_for_own_shop_without_mutation(self):
+        base = self.best()
+        for seller in ['TheFlash247', '  THEFLASH247  ', 'ＴｈｅＦｌａｓｈ２４７']:
+            with self.subTest(seller=seller):
+                quotes = [{**base, 'seller': seller, 'min_quoted_usd': '1'},
+                          {**base, 'seller': 'TheFlash247_store', 'min_quoted_usd': '5'}]
+                before = copy.deepcopy(quotes)
+                result = self.whatif(quotes)
+                self.assertEqual(len(result), 1)
+                self.assertEqual(result[0]['discord_min_quoted_usd'], Decimal('5'))
+                # An explicit alias list must not discard the configured shop identity.
+                alias_result = self.whatif(quotes, own_names=['Another owned shop'])
+                self.assertEqual([row['discord_min_quoted_usd'] for row in alias_result], [Decimal('5')])
+                self.assertEqual(quotes, before)
+
     def test_whatif_ignores_nonpositive_and_unknown_identity_quotes(self):
         for amount in ['NaN', '-1', '0', True, 'Infinity']:
             with self.subTest(amount=amount):
@@ -268,6 +373,22 @@ class SupplierTests(unittest.TestCase):
             self.assertEqual(exported[0]['unit_usd'], '5')
             self.assertEqual(ns['rows'][0]['seller'], '=1+1')
         self.assertEqual(messages[0]['seller'], '=1+1')
+
+    def test_raw_supplier_export_retains_own_quote_for_review_after_ranking(self):
+        messages = [self.message('1', seller='TheFlash247'), self.message('5', seller='Supplier A')]
+        before = copy.deepcopy(messages)
+        overrides = {'DISCORD_MESSAGES': messages, 'suggest_items': lambda *args, **kwargs: []}
+        with notebook_namespace([1, 3, 17, 18, 20, 22, 23], overrides=overrides) as ns:
+            raw_rows = copy.deepcopy(ns['rows'])
+            ranked, best, _, _ = ns['rank_supplier_quotes'](ns['rows'], now=self.now)
+            with (ns['OUT']/'discord_supplier_preview.csv').open(encoding='utf-8', newline='') as stream:
+                exported = list(csv.DictReader(stream))
+            self.assertEqual([row['seller'] for row in exported], ['TheFlash247', 'Supplier A'])
+            self.assertEqual([row['unit_usd'] for row in exported], ['1', '5'])
+            self.assertEqual([row['seller'] for row in ranked], ['Supplier A'])
+            self.assertEqual(best[0]['seller'], 'Supplier A')
+            self.assertEqual(ns['rows'], raw_rows)
+        self.assertEqual(messages, before)
 
 
 if __name__ == '__main__':
