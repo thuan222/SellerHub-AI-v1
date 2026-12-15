@@ -11,13 +11,13 @@ Notebook xử lý dữ liệu và xuất báo cáo **chỉ xem trước**. Khôn
 3. Giữ `DEMO=True` cho lần kiểm tra đầu, rồi chọn **Run All**.
 4. Xem bảng **Tóm tắt kết quả** ở cuối notebook và các file ở `/kaggle/working/sellerhub_ai`. `run_status.json` ghi nguồn dữ liệu, lỗi từng phần và bước còn thiếu; số lỗi seller không phải số lỗi của toàn notebook.
 
-Tên shop đã cấu hình là **TheFlash247** để loại shop mình khỏi đối thủ. Dữ liệu giữ nguyên 48 set lịch sử và 6 ID ví dụ. Giá lịch sử trong catalog không được dùng làm giá vốn hay giá thị trường hiện tại.
+Tên shop đã cấu hình là **TheFlash247** để loại shop mình khỏi đối thủ. Danh mục có 83 mã, gồm 48 set lịch sử, 6 mã ban đầu và 29 mã đã đối chiếu từ tin Discord. Báo cáo giữ giá danh mục lịch sử riêng khỏi giá vốn và giá thị trường hiện tại.
 
 ## Nhập dữ liệu của bạn
 
 ### Vốn, giá bán và báo giá
 
-Lần chạy đầu tạo `offers_template.csv` và `shop_template.csv`. Mẫu shop có đủ 54 ID nhưng không điền giá hoặc vốn. **Chạy lại giữ nguyên các file mẫu đã tồn tại**, nên dữ liệu bạn điền không bị ghi đè.
+Lần chạy đầu tạo `offers_template.csv` và `shop_template.csv`. Mẫu shop mới liệt kê 83 mã với giá và vốn để trống. File mẫu đã có tiếp tục giữ dữ liệu bạn điền. Mã từ tin Discord có trong cột `candidate_id` của `discord_supplier_preview.csv`.
 
 | Cột trong offers | Nội dung cần điền |
 | --- | --- |
@@ -53,6 +53,8 @@ Engine kiểm tra cấu hình, giá, tiền tệ, nguồn, thời điểm, stock
 ### Tin supplier Discord
 
 Ở mục Discord Supplier Scanner, điền `DISCORD_MESSAGES` hoặc đường dẫn JSON theo mẫu có sẵn. Nhận tin Selling/WTS, stock `2x`, USD trước/sau số và đơn giá `/1` hoặc `each`. Giá thiếu đơn vị phải được xác nhận theo đúng tin hoặc nguồn đã cấu hình.
+
+Mẫu nhập ngày 15/12/2026 có 57 báo giá và đã xử lý 31 mục nhận diện còn lại bằng 29 mã danh mục. Mortal Set là bộ Mortal và Immortal theo danh mục, còn thành phần bộ Boxer rao vẫn cần xác nhận. Ba dòng của Gabriel giữ bằng chứng ảnh và cả 57 dòng có `stock_verified=False`.
 
 Parser giữ riêng Normal/Chroma, set/item, người bán và nguồn. Giá mẫu không nhập chung với dữ liệu mới. Báo giá không rõ thời điểm, đã cũ hoặc ở tương lai có nhóm riêng; tên giống hoặc giá rẻ không chứng minh còn hàng. Không cộng stock của nhiều tin như thể đó là các kho độc lập. Báo giá mang tên shop mình `TheFlash247` bị loại khỏi ranking, minimum, so sánh kênh và tính nhập thêm, nhưng vẫn giữ trong bảng dữ liệu gốc để xem lại. Alias chưa xác minh chỉ tạo câu hỏi/ứng viên để kiểm tra.
 

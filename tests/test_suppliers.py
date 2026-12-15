@@ -71,6 +71,36 @@ class SupplierTests(unittest.TestCase):
         soul = next(row for row in best if row['item'] == 'Soul Set')
         self.assertEqual(soul['min_quoted_usd'], Decimal('15.5'))
 
+    def test_reviewed_batch_has_ids_without_promoting_stock_or_bundle_claims(self):
+        with notebook_namespace([1, 3, 8, 9, 17, 18, 20]) as ns:
+            rows = ns['rows']
+            self.assertEqual(len(rows), 57)
+            self.assertTrue(all(row['candidate_id'] and row['unit_usd'] for row in rows))
+            self.assertFalse(ns['questions']['type'].eq('ITEM_IDENTITY').any())
+            self.assertFalse(any(row['stock_verified'] for row in rows))
+            checked = {row['candidate_id'] for row in rows if row['composition_verified']}
+            self.assertEqual(checked, {'mm2:set:xeno_set:normal', 'mm2:set:ocean_set:normal',
+                                       'mm2:set:australis_set:normal'})
+            self.assertEqual(sum(row['composition_verified'] for row in rows), 3)
+            by_name = {row['item_text']: row for row in rows}
+            expected = {
+                'Sunrise': 'mm2:sunrise:normal',
+                'Sunset': 'mm2:sunset:normal',
+                'Icecream': 'mm2:icecream:normal',
+                'Chroma Icecream': 'mm2:icecream:chroma',
+                'Bloom Knife': 'mm2:bloom:normal',
+                'Bloom Set': 'mm2:set:bloom_set:normal',
+                'Traveler / Trav axe': 'mm2:travelers_axe:normal',
+                'Traveler / trav gun': 'mm2:travelers_gun:normal',
+                'Mortal Set': 'mm2:set:mortal_set:normal',
+            }
+            self.assertEqual({name: by_name[name]['candidate_id'] for name in expected}, expected)
+            self.assertIsNone(by_name['Mortal Set']['stock_claimed'])
+            self.assertFalse(by_name['Mortal Set']['composition_verified'])
+            ambiguous, _ = self.parse([self.message(text='WTS\n5x Ice Cream $3/1')],
+                                      aliases=ns['DISCORD_CONFIRMED_ALIASES'])
+            self.assertIn('ITEM_IDENTITY', ambiguous[0]['review_flags'])
+
     def test_unit_confirmation_is_scoped_to_its_message(self):
         messages = [self.message(text='WTS\n82x Chroma Boneblade $0.7', unit_price_confirmed=True),
                     self.message(text='WTS\n82x Chroma Boneblade $0.7')]

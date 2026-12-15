@@ -106,7 +106,7 @@ class NotebookWorkflowTests(unittest.TestCase):
             template = output / 'shop_template.csv'
             with template.open(encoding='utf-8', newline='') as handle:
                 rows = list(csv.DictReader(handle))
-            self.assertEqual(len(rows), 54)
+            self.assertEqual(len(rows), 83)
             self.assertEqual({row['item_id'] for row in rows}, set(namespace['CATALOG']))
             self.assertTrue(all(not row['inventory_cost_rub'] and not row['current_price_rub'] for row in rows))
             user_content = 'item_id,current_price_rub,inventory_cost_rub\nmm2:harvester:normal,700,500\n'

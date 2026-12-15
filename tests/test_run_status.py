@@ -14,7 +14,7 @@ def code_cells():
 
 
 class RunStatusTests(unittest.TestCase):
-    def test_default_run_labels_samples_history_and_never_claims_live_access(self):
+    def test_default_run_labels_discord_input_and_market_history_without_live_access(self):
         with notebook_namespace(code_cells()) as namespace:
             report = json.loads((namespace['OUT'] / 'run_status.json').read_text())
             self.assertEqual(report['status'], 'DEMO_REVIEW_ONLY')
@@ -22,7 +22,8 @@ class RunStatusTests(unittest.TestCase):
             self.assertFalse(report['write_enabled'])
             self.assertFalse(report['live_connection_verified'])
             self.assertEqual(report['seller_scan_error_count'], 0)
-            self.assertEqual(report['sections'][1]['source'], 'SAMPLE')
+            self.assertEqual(report['sections'][1]['source'], 'UNVERIFIED_INPUT')
+            self.assertEqual(report['sections'][1]['rows'], 57)
             self.assertEqual(report['sections'][3]['source'], 'INDEXED_HISTORICAL_SNAPSHOT')
             self.assertEqual(report['sections'][3]['rows'], 8)
             self.assertTrue(any('PRICING_CONFIG_CONFIRMED' in step for step in report['next_steps']))
@@ -61,7 +62,7 @@ class RunStatusTests(unittest.TestCase):
                 self.assertEqual(namespace['run_status']['status'], 'INCOMPLETE_INPUT')
                 self.assertTrue(any(issue['code'] == 'PRICING_INPUT_ERROR' for issue in namespace['INPUT_ISSUES']))
                 self.assertEqual(len(namespace['detail_rows']), 8)
-                self.assertEqual(len(namespace['rows']), 67)
+                self.assertEqual(len(namespace['rows']), 57)
 
     def test_http_provenance_is_kept_unverified_in_summary(self):
         with notebook_namespace(code_cells()) as namespace:
@@ -87,7 +88,7 @@ class RunStatusTests(unittest.TestCase):
 
     def test_invalid_optional_margin_config_preserves_quotes_and_other_sections(self):
         with notebook_namespace(code_cells(), overrides={'PREVIEW_FX_RUB_PER_USD': 'invalid'}) as namespace:
-            self.assertEqual(len(namespace['rows']), 67)
+            self.assertEqual(len(namespace['rows']), 57)
             self.assertTrue(namespace['best_quotes'])
             self.assertEqual(namespace['comparison'], [])
             self.assertEqual(len(namespace['detail_rows']), 8)

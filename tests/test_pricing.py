@@ -36,7 +36,7 @@ class PricingTests(unittest.TestCase):
                                               reference_time=self.clock, **kwargs)
 
     def test_default_demo_preserves_prices_catalog_and_read_only_scope(self):
-        self.assertEqual(len(self.ns['CATALOG']), 54)
+        self.assertEqual(len(self.ns['CATALOG']), 83)
         self.assertEqual(len(self.ns['IMPORTED_SETS']), 48)
         self.assertEqual(self.ns['OWN_SELLER'], 'TheFlash247')
         by_id = self.ns['result'].set_index('item_id')
